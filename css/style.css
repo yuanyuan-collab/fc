@@ -710,3 +710,49 @@ html, body {
   line-height: 1.7;
   color: var(--text-sub);
 }
+
+/* ============ 月度运势 / 关键时间节点 ============ */
+.result-months,
+.result-timeline {
+  margin-top: 30px;
+  text-align: left;
+}
+.month-row {
+  display: flex;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.month-row:last-child { border-bottom: none; }
+.month-label {
+  flex-shrink: 0;
+  width: 38px;
+  padding-top: 1px;
+  font-size: 12.5px;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.month-text {
+  color: var(--text-main);
+  opacity: 0.88;
+}
+.timeline-item {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.timeline-item:last-child { border-bottom: none; }
+.timeline-when {
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  letter-spacing: 0.5px;
+  color: var(--accent);
+}
+.timeline-text {
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--text-main);
+  opacity: 0.88;
+}

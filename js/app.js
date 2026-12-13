@@ -465,6 +465,36 @@
       });
     }
 
+    // 月度提示（星盘模式可选）
+    var monthsBox = $('result-months');
+    if (r.months && r.months.length) {
+      monthsBox.hidden = false;
+      var mHtml = '<div class="skills-heading">每月提示</div>';
+      r.months.forEach(function (m) {
+        mHtml += '<div class="month-row"><span class="month-label">' + m.month +
+          '</span><span class="month-text">' + m.text + '</span></div>';
+      });
+      monthsBox.innerHTML = mHtml;
+    } else {
+      monthsBox.hidden = true;
+      monthsBox.innerHTML = '';
+    }
+
+    // 关键时间节点
+    var timelineBox = $('result-timeline');
+    if (r.timeline && r.timeline.length) {
+      timelineBox.hidden = false;
+      var tHtml = '<div class="skills-heading">关键时间节点</div>';
+      r.timeline.forEach(function (t) {
+        tHtml += '<div class="timeline-item"><div class="timeline-when">' + t.when +
+          '</div><div class="timeline-text">' + t.text + '</div></div>';
+      });
+      timelineBox.innerHTML = tHtml;
+    } else {
+      timelineBox.hidden = true;
+      timelineBox.innerHTML = '';
+    }
+
     // 注意事项（星盘等模式可选）
     var cautionsBox = $('result-cautions');
     if (r.cautions && r.cautions.length) {
