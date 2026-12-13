@@ -32,6 +32,14 @@
       "subtitle": "12 道题，照见你不常示人的那一面",
       "emoji": "",
       "hot": true
+    },
+    {
+      "id": "pua",
+      "file": "data/pua.json",
+      "title": "你有多容易被 PUA",
+      "subtitle": "9 道题，测测你的情感防御力",
+      "emoji": "",
+      "hot": true
     }
   ]
 }

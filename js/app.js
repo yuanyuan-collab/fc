@@ -454,8 +454,13 @@
     var maxLines = hasScore ? 2 : 6;
     var allDescLines = wrapText(ctx, r.description, innerW);
     var descLines = allDescLines.slice(0, maxLines);
-    if (allDescLines.length > maxLines) {
-      descLines[maxLines - 1] = descLines[maxLines - 1].slice(0, -1) + '…';
+    // 去掉只剩标点的尾行，避免出现孤零零的「。」独占一行
+    while (descLines.length > 1 && /^[。，、！？；：…—\s]+$/.test(descLines[descLines.length - 1])) {
+      descLines.pop();
+    }
+    if (allDescLines.length > maxLines && descLines.length) {
+      var lastIdx = descLines.length - 1;
+      descLines[lastIdx] = descLines[lastIdx].slice(0, -1) + '…';
     }
     var cardH = hasScore ? 880 : (350 + (descLines.length - 1) * 36 + 60);
 
