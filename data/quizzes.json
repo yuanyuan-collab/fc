@@ -37,7 +37,15 @@
       "id": "pua",
       "file": "data/pua.json",
       "title": "你有多容易被 PUA",
-      "subtitle": "9 道题，测测你的情感防御力",
+      "subtitle": "10 道题，测测你在各种关系里的防御力",
+      "emoji": "",
+      "hot": true
+    },
+    {
+      "id": "fortune2027",
+      "file": "data/fortune2027.json",
+      "title": "2027 运势详解",
+      "subtitle": "填出生信息，看你的 2027 星盘流年",
       "emoji": "",
       "hot": true
     }

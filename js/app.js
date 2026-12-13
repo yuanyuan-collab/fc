@@ -88,11 +88,124 @@
 
   /* ---------- 答题 ---------- */
   function startQuiz() {
+    if (state.quiz.mode === 'birthchart') {
+      renderForm();
+      showScreen('form');
+      return;
+    }
     state.current = 0;
     state.scores = {};
     state.answers = new Array(state.quiz.questions.length).fill(-1);
     showScreen('quiz');
     renderQuestion(0, null);
+  }
+
+  /* ---------- 出生信息表单（星盘模式） ---------- */
+  var ZODIAC_ORDER = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
+    'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
+
+  function renderForm() {
+    var f = state.quiz.form || {};
+    $('form-title').textContent = f.title || '填写信息';
+    $('form-note').textContent = f.note || '';
+    $('btn-submit').textContent = f.submitText || '生成';
+    $('form-tip').textContent = '';
+
+    var box = $('form-fields');
+    box.innerHTML = '';
+    (f.fields || []).forEach(function (field) {
+      var wrap = document.createElement('div');
+      wrap.className = 'form-field';
+
+      var lab = document.createElement('label');
+      lab.className = 'form-label';
+      lab.setAttribute('for', 'f-' + field.key);
+      lab.textContent = field.label + (field.required ? '' : ' · 选填');
+
+      var input = document.createElement('input');
+      input.id = 'f-' + field.key;
+      input.name = field.key;
+      input.type = field.type || 'text';
+      input.className = 'form-input';
+      if (field.placeholder) input.placeholder = field.placeholder;
+      if (field.maxlength) input.maxLength = field.maxlength;
+
+      wrap.appendChild(lab);
+      wrap.appendChild(input);
+      box.appendChild(wrap);
+    });
+  }
+
+  // 太阳星座：按公历日期区间判定
+  function getSunKey(m, d) {
+    var v = m * 100 + d;
+    if (v >= 1222 || v <= 119) return 'capricorn';
+    if (v <= 218) return 'aquarius';
+    if (v <= 320) return 'pisces';
+    if (v <= 419) return 'aries';
+    if (v <= 520) return 'taurus';
+    if (v <= 621) return 'gemini';
+    if (v <= 722) return 'cancer';
+    if (v <= 822) return 'leo';
+    if (v <= 922) return 'virgo';
+    if (v <= 1023) return 'libra';
+    if (v <= 1122) return 'scorpio';
+    return 'sagittarius';
+  }
+
+  // 上升星座：简化推算（日出 6 点同太阳星座，每 2 小时进一位），仅供娱乐
+  function getRisingKey(sunKey, hour) {
+    var idx = ZODIAC_ORDER.indexOf(sunKey);
+    if (idx < 0) return sunKey;
+    var h = (typeof hour === 'number' && !isNaN(hour)) ? hour : 12;
+    var offset = Math.floor(((h - 6 + 24) % 24) / 2);
+    return ZODIAC_ORDER[(idx + offset) % 12];
+  }
+
+  function submitForm() {
+    var bdEl = document.getElementById('f-birthday');
+    var nameEl = document.getElementById('f-name');
+    var btEl = document.getElementById('f-birthtime');
+    var bpEl = document.getElementById('f-birthplace');
+    var tip = $('form-tip');
+
+    var bd = (bdEl && bdEl.value) || '';
+    if (!bd) {
+      tip.textContent = '请先填写出生日期';
+      return;
+    }
+    var parts = bd.split('-');
+    var m = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+    if (!m || !d) {
+      tip.textContent = '出生日期格式不对，请重新选择';
+      return;
+    }
+
+    var sunKey = getSunKey(m, d);
+    var hour = null;
+    if (btEl && btEl.value) hour = parseInt(btEl.value.split(':')[0], 10);
+    if (isNaN(hour)) hour = null;
+
+    state.resultKey = sunKey;
+    state.chart = {
+      name: (nameEl && nameEl.value.trim()) || '',
+      birthday: bd,
+      hour: hour,
+      place: (bpEl && bpEl.value.trim()) || '',
+      sun: sunKey,
+      rising: getRisingKey(sunKey, hour),
+      risingEstimated: hour === null
+    };
+
+    var r = state.quiz.results[sunKey];
+    state.charmScore = (r && typeof r.score === 'number') ? r.score : 85;
+
+    var played = parseInt(localStorage.getItem('played_' + state.quiz.id) || '0', 10);
+    localStorage.setItem('played_' + state.quiz.id, String(played + 1));
+
+    showScreen('loading');
+    setTimeout(renderResult, 1200);
   }
 
   function renderQuestion(index, direction) {
@@ -316,7 +429,9 @@
     var q = state.quiz;
     var r = q.results[state.resultKey];
 
-    $('result-badge').textContent = label('resultBadge', '测试结果');
+    var badgeText = label('resultBadge', '测试结果');
+    if (state.chart && state.chart.name) badgeText = state.chart.name + ' 的 2027';
+    $('result-badge').textContent = badgeText;
     $('result-emoji').textContent = r.emoji || '';
     $('result-emoji').hidden = !r.emoji;
     $('result-name').textContent = r.name;
@@ -350,7 +465,31 @@
       });
     }
 
-    if (r.soulmate) {
+    // 注意事项（星盘等模式可选）
+    var cautionsBox = $('result-cautions');
+    if (r.cautions && r.cautions.length) {
+      cautionsBox.hidden = false;
+      var cHtml = '<div class="skills-heading">需要注意</div>';
+      r.cautions.forEach(function (c) {
+        cHtml += '<div class="caution-item">' + c + '</div>';
+      });
+      cautionsBox.innerHTML = cHtml;
+    } else {
+      cautionsBox.hidden = true;
+      cautionsBox.innerHTML = '';
+    }
+
+    if (state.chart && state.chart.rising) {
+      // 星盘模式：展示上升星座
+      var risingResult = q.results[state.chart.rising];
+      var risingName = risingResult ? risingResult.name : '';
+      var risingDesc = (q.rising && q.rising[state.chart.rising]) || '';
+      $('result-soulmate').innerHTML =
+        label('soulmatePrefix', '上升星座') + '：<b>' + risingName + '</b>' +
+        (risingDesc ? '<div class="rising-note">' + risingDesc +
+          (state.chart.risingEstimated ? '（未填出生时间，此为估算）' : '') + '</div>' : '');
+      $('result-soulmate').hidden = false;
+    } else if (r.soulmate) {
       $('result-soulmate').innerHTML =
         label('soulmatePrefix', '最匹配') + '：<b>' + r.soulmate + '</b>';
       $('result-soulmate').hidden = false;
@@ -382,6 +521,12 @@
           if (fills[i]) fills[i].style.width = d.score + '%';
         });
       });
+    } else if (typeof r.score === 'number') {
+      // 星盘模式：只有总分，没有维度条
+      block.hidden = false;
+      $('score-num').textContent = r.score;
+      $('score-caption').textContent = label('scoreCaption', '综合评分');
+      $('dims').innerHTML = '';
     } else {
       block.hidden = true;
     }
@@ -422,7 +567,8 @@
     var q = state.quiz;
     var r = q.results[state.resultKey];
     var share = q.share || {};
-    var hasScore = !!(q.dimensions && q.dimensions.length);
+    var hasDims = !!(q.dimensions && q.dimensions.length);
+    var hasScore = hasDims || (r && typeof r.score === 'number');
 
     var W = 750, H = 1334;
     var canvas = document.createElement('canvas');
@@ -451,7 +597,7 @@
     var cardX = 48, cardY = 96, cardW = W - 96;
     var innerW = cardW - 124;
     ctx.font = '400 21px "PingFang SC", sans-serif';
-    var maxLines = hasScore ? 2 : 6;
+    var maxLines = hasDims ? 2 : 6;
     var allDescLines = wrapText(ctx, r.description, innerW);
     var descLines = allDescLines.slice(0, maxLines);
     // 去掉只剩标点的尾行，避免出现孤零零的「。」独占一行
@@ -462,7 +608,9 @@
       var lastIdx = descLines.length - 1;
       descLines[lastIdx] = descLines[lastIdx].slice(0, -1) + '…';
     }
-    var cardH = hasScore ? 880 : (350 + (descLines.length - 1) * 36 + 60);
+    var cardH = hasDims
+      ? 880
+      : (350 + (descLines.length - 1) * 36 + 60 + (hasScore ? 150 : 0));
 
     ctx.save();
     ctx.shadowColor = darkShare ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.05)';
@@ -507,7 +655,7 @@
       ctx.font = '400 17px "PingFang SC", sans-serif';
       ctx.fillText(label('scoreCaption', '综合评分'), cx, y + 170);
 
-      // 维度
+      // 维度（星盘模式没有维度条，只留出分数区高度）
       var dimTop = y + 210;
       var barX = cardX + 62, barW = cardW - 124;
       state.dims.forEach(function (d, i) {
@@ -528,7 +676,9 @@
         ctx.fillRect(barX, ly + 12, Math.round(barW * d.score / 100), 3);
       });
 
-      y = dimTop + state.dims.length * 56 - 20;
+      y = state.dims.length
+        ? dimTop + state.dims.length * 56 - 20
+        : y + 150;
     }
 
     // 分隔线
@@ -551,7 +701,7 @@
 
     // 二维码区：有评分时贴底，无评分时紧跟卡片下方
     var qrSize = 176;
-    var qrY = hasScore ? (H - 286) : (cardY + cardH + 110);
+    var qrY = hasDims ? (H - 286) : (cardY + cardH + 110);
     var qrX = 62;
 
     ctx.save();
@@ -612,7 +762,16 @@
   /* ---------- 事件 ---------- */
   function bindEvents() {
     $('btn-start').addEventListener('click', startQuiz);
-    $('btn-retry').addEventListener('click', function () { showScreen('home'); });
+    $('btn-submit').addEventListener('click', submitForm);
+    $('btn-retry').addEventListener('click', function () {
+      if (state.quiz.mode === 'birthchart') {
+        state.chart = null;
+        renderForm();
+        showScreen('form');
+      } else {
+        showScreen('home');
+      }
+    });
     $('btn-save').addEventListener('click', generateShareImage);
     $('btn-close-modal').addEventListener('click', function () {
       $('share-modal').classList.remove('open');
